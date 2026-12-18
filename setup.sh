@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # PhoneBox setup for Linux and macOS: installs the latest release, everything it needs, and the phone app.
 #
-#   curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash -s -- --no-phone
+#   curl -fsSL https://raw.githubusercontent.com/rayoxu/phonebox/main/setup.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/rayoxu/phonebox/main/setup.sh | bash -s -- --no-phone
 #
 # Run it as yourself, not with sudo: it asks for sudo only to install packages, and asks first.
 # Running it again updates PhoneBox or repairs the installation; settings are kept.
@@ -20,7 +20,8 @@
 #   --dry-run           download and check everything, show what would happen, change nothing
 set -euo pipefail
 
-repo="ersinkoc/phonebox"
+repo="ersinkoc/phonebox"          # proyecto original: ayuda y comprobacion de origen
+release_repo="rayoxu/phonebox"    # fork de IvEv: de aqui se descargan las versiones
 package="net.oxog.phonebox.deskpanel"
 default_port=8765
 # browsers open no page on these (the Fetch Standard's bad ports), so the settings page could not be reached there
@@ -186,11 +187,11 @@ check_provenance() {
 
 latest_version() {
   local v=""
-  v="$(download_text "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null \
+  v="$(download_text "https://api.github.com/repos/$release_repo/releases/latest" 2>/dev/null \
     | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)" || v=""
   # the API allows 60 requests an hour per address; the release page redirects to the newest tag as well
   if [ -z "$v" ] && have curl; then
-    v="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest" 2>/dev/null | sed -n 's#.*/tag/##p')" || v=""
+    v="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$release_repo/releases/latest" 2>/dev/null | sed -n 's#.*/tag/##p')" || v=""
   fi
   printf '%s' "$v"
 }
@@ -582,7 +583,7 @@ main() {
   [ -n "$tag" ] || die "could not find the latest release on GitHub. Check the internet connection, or pass --version 0.9.8."
   ver="${tag#v}"
   printf '%s' "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die "unexpected version '$tag'."
-  base="https://github.com/$repo/releases/download/v$ver"
+  base="https://github.com/$release_repo/releases/download/v$ver"
   ok "PhoneBox $ver ($rid)"
 
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/phonebox-setup.XXXXXX")"

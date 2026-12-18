@@ -1,0 +1,56 @@
+# Copia una versión publicada del proyecto original (ersinkoc/phonebox) a las Releases de este fork,
+# sin cambiar nada: descarga sus archivos, los comprueba con su SHA256SUMS y los publica aquí.
+# Uso: pestaña Actions > "Copiar versión del original" > Run workflow (vacío = la última versión).
+name: Copiar versión del original
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión a copiar, p. ej. v0.11.6 (vacío = la última del original)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ORIGEN: ersinkoc/phonebox
+    steps:
+      - name: Elegir versión
+        id: v
+        run: |
+          tag="${{ inputs.version }}"
+          if [ -z "$tag" ]; then tag="$(gh api "repos/$ORIGEN/releases/latest" --jq .tag_name)"; fi
+          case "$tag" in v*) ;; *) tag="v$tag" ;; esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Versión: $tag"
+
+      - name: Comprobar si ya está copiada
+        id: ya
+        run: |
+          if gh release view "${{ steps.v.outputs.tag }}" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "copiada=si" >> "$GITHUB_OUTPUT"; echo "Ya existe en este fork: no se hace nada."
+          else
+            echo "copiada=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Descargar y comprobar
+        if: steps.ya.outputs.copiada == 'no'
+        run: |
+          mkdir dist && cd dist
+          gh release download "${{ steps.v.outputs.tag }}" -R "$ORIGEN"
+          ls -la
+          sha256sum -c SHA256SUMS-*.txt
+
+      - name: Publicar en este fork
+        if: steps.ya.outputs.copiada == 'no'
+        run: |
+          tag="${{ steps.v.outputs.tag }}"
+          gh release create "$tag" dist/* -R "$GITHUB_REPOSITORY" --target "${{ github.sha }}" \
+            --title "PhoneBox ${tag#v} (copia del original)" \
+            --notes "Copia sin cambios de los archivos de https://github.com/$ORIGEN/releases/tag/$tag, comprobados con su SHA256SUMS. El código de esta versión es el del proyecto original."

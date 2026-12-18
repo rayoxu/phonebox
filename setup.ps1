@@ -5,11 +5,11 @@
 .DESCRIPTION
   Run it from a normal PowerShell window (not "Run as administrator"):
 
-    irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
+    irm https://raw.githubusercontent.com/rayoxu/phonebox/main/setup.ps1 | iex
 
   With options:
 
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1))) -NoPhone
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/rayoxu/phonebox/main/setup.ps1))) -NoPhone
 
   What it does, asking first before anything outside the PhoneBox folders:
     1. Checks this PC (Windows 10/11 x64 or Windows 11 ARM64) and finds the latest PhoneBox release.
@@ -58,7 +58,8 @@ param(
 # Checked here, not with [ValidateRange]: after "irm ... | iex" the parameter's default 0 fails the attribute before the script runs.
 if ($PSBoundParameters.ContainsKey('Port') -and ($Port -lt 1024 -or $Port -gt 65535)) { throw '-Port must be between 1024 and 65535.' }
 
-$Repo = 'ersinkoc/phonebox'
+$Repo = 'ersinkoc/phonebox'          # proyecto original: enlaces de ayuda y comprobacion de origen (attestation)
+$ReleaseRepo = 'rayoxu/phonebox'    # fork de IvEv: de aqui se descargan las versiones
 $Package = 'net.oxog.phonebox.deskpanel'
 $DefaultPort = 8765
 # browsers open no page on these (the Fetch Standard's bad ports), so the settings page could not be reached there
@@ -106,12 +107,12 @@ function Get-Download([string]$Url, [string]$Path) {
 
 function Get-LatestVersion {
     try {
-        $release = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases/latest" `
+        $release = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$ReleaseRepo/releases/latest" `
             -Headers @{ 'User-Agent' = 'phonebox-setup'; 'Accept' = 'application/vnd.github+json' } -TimeoutSec 30
         if ($release.tag_name) { return [string]$release.tag_name }
     } catch { }
     # The API allows 60 requests an hour per address; the release page redirects to the newest tag as well.
-    $request = [System.Net.HttpWebRequest]::Create("https://github.com/$Repo/releases/latest")
+    $request = [System.Net.HttpWebRequest]::Create("https://github.com/$ReleaseRepo/releases/latest")
     $request.AllowAutoRedirect = $false
     $request.Method = 'HEAD'
     $request.UserAgent = 'phonebox-setup'
@@ -400,7 +401,7 @@ function Install-PhoneBox {
     $tag = if ($Version) { $Version } else { Get-LatestVersion }
     $ver = $tag.Trim().TrimStart('v')
     if ($ver -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected version '$tag'." }
-    $base = "https://github.com/$Repo/releases/download/v$ver"
+    $base = "https://github.com/$ReleaseRepo/releases/download/v$ver"
     if ($installed -eq $ver) { Write-Ok "PhoneBox $ver (already installed; it will be reinstalled, settings stay)" }
     elseif ($installed) { Write-Ok "PhoneBox $ver (updating from $installed; settings stay)" }
     else { Write-Ok "PhoneBox $ver" }
